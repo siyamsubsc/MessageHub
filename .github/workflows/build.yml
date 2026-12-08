@@ -50,15 +50,22 @@ jobs:
           s = s.replace("import androidx.activity.ComponentActivity\n", "")
           s = s.replace("import androidx.core.app.ActivityCompat\n", "")
           s = s.replace("import androidx.core.content.ContextCompat\n", "")
-          s = s.replace("class MainActivity : ComponentActivity()", "class MainActivity : Activity")
+
+          s = s.replace(
+              "class MainActivity : ComponentActivity()",
+              "class MainActivity : Activity()"
+          )
+
           s = s.replace(
               "ContextCompat.checkSelfPermission(this, it)",
               "checkSelfPermission(it)"
           )
+
           s = s.replace(
               "ActivityCompat.requestPermissions(this, arrayOf(",
               "requestPermissions(arrayOf("
           )
+
           s = s.replace(
               "getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE)",
               "getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE)"
@@ -68,7 +75,9 @@ jobs:
 
           g = root / "app/build.gradle.kts"
           gs = g.read_text()
+
           needle = "    compileSdk = 35\n"
+
           addition = needle + """
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -78,10 +87,12 @@ jobs:
                   jvmTarget = "17"
               }
           """
+
           if "jvmTarget" not in gs:
               if needle not in gs:
                   raise SystemExit("Could not find compileSdk")
               gs = gs.replace(needle, addition, 1)
+
           g.write_text(gs)
           PY
 
