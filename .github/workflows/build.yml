@@ -34,20 +34,57 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project ZIP
+      - name: Extract and Fix Project
         run: |
           mkdir extracted
           unzip -o MessageHub-Android-Project.zip -d extracted
           test -f extracted/MessageHub/app/build.gradle.kts
-          
+
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('extracted/MessageHub/app/build.gradle.kts')
+
+          root = Path("extracted/MessageHub")
+          p = root / "app/src/main/java/com/messagehub/app/MainActivity.kt"
           s = p.read_text()
-          needle = '    compileSdk = 35\n'
-          addition = needle + '    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }\n'
-          p.write_text(s.replace(needle, addition, 1))
+
+          s = s.replace("import androidx.activity.ComponentActivity\n", "")
+          s = s.replace("import androidx.core.app.ActivityCompat\n", "")
+          s = s.replace("import androidx.core.content.ContextCompat\n", "")
+          s = s.replace("class MainActivity : ComponentActivity()", "class MainActivity : Activity")
+          s = s.replace(
+              "ContextCompat.checkSelfPermission(this, it)",
+              "checkSelfPermission(it)"
+          )
+          s = s.replace(
+              "ActivityCompat.requestPermissions(this, arrayOf(",
+              "requestPermissions(arrayOf("
+          )
+          s = s.replace(
+              "getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE)",
+              "getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE)"
+          )
+
+          p.write_text(s)
+
+          g = root / "app/build.gradle.kts"
+          gs = g.read_text()
+          needle = "    compileSdk = 35\n"
+          addition = needle + """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+          if "jvmTarget" not in gs:
+              if needle not in gs:
+                  raise SystemExit("Could not find compileSdk")
+              gs = gs.replace(needle, addition, 1)
+          g.write_text(gs)
           PY
+
       - name: Build APK
         run: |
           cd extracted/MessageHub
